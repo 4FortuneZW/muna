@@ -1,0 +1,35 @@
+---
+config:
+  theme: default
+  flowchart:
+    htmlLabels: true
+    curve: basis
+    padding: 25
+    nodeSpacing: 60
+    rankSpacing: 70
+---
+flowchart TB
+    START(["<b>git commit</b>"]) --> CHECK{"plan.md<br/>modified?"}
+
+    CHECK -->|Yes| READ["<b>Read current version</b><br/>from plan.md front matter"]
+    CHECK -->|No| SKIP["<b>Skip</b><br/>exit 0"]
+    SKIP --> DONE(["<b>Commit Complete</b>"])
+
+    READ --> BUMP["<b>Bump patch version</b><br/>v0 to v1, v1 to v2, ..."]
+    BUMP --> DATE["<b>Set today's date</b><br/>YYYYMMDD + YYYY-MM-DD"]
+    DATE --> UPDATE["<b>Update plan.md</b><br/>version + updated fields"]
+    UPDATE --> STAGE1["git add plan.md"]
+    STAGE1 --> APPEND["<b>Append to CHANGELOG.md</b><br/>create if not exists"]
+    APPEND --> STAGE2["git add CHANGELOG.md"]
+    STAGE2 --> DONE
+
+    classDef start fill:#bbdefb,stroke:#1976d2,stroke-width:2px,color:#0d47a1
+    classDef decision fill:#fff9c4,stroke:#f9a825,stroke-width:2px,color:#f57f17
+    classDef process fill:#c8e6c9,stroke:#388e3c,stroke-width:2px,color:#1b5e20
+    classDef io fill:#ffccbc,stroke:#e64a19,stroke-width:2px,color:#bf360c
+    classDef endnode fill:#e1bee7,stroke:#7b1fa2,stroke-width:2px,color:#4a148c
+
+    class START,DONE endnode
+    class CHECK decision
+    class READ,BUMP,DATE,UPDATE,APPEND process
+    class STAGE1,STAGE2,SKIP io

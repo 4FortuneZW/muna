@@ -1,3 +1,10 @@
+---
+version: v2-20260830
+title: TradingView → Discord Alert Automation - Project Plan
+created: 2026-08-30
+updated: 2026-08-30
+---
+
 # Project Plan: TradingView → Discord Alert Automation
 
 ## MVP Definition

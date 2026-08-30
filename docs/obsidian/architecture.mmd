@@ -1,0 +1,43 @@
+---
+config:
+  theme: default
+  flowchart:
+    htmlLabels: true
+    curve: basis
+    padding: 20
+    nodeSpacing: 50
+    rankSpacing: 60
+---
+flowchart TB
+    MUNA["<b>Muna Development Trade</b><br/>Central Engine + Event Bus"]
+    MUNA --> ENGINE["<b>core/engine.js</b><br/>Event Bus &amp; Command Registry"]
+    MUNA --> CONFIG["<b>core/config.js</b><br/>ENV Loader + Validasi"]
+    MUNA --> INDEX["<b>index.js</b><br/>Entry Point"]
+
+    INDEX --> ENGINE
+    INDEX --> CONFIG
+
+    ENGINE --> DISCORD_ADAPTER["<b>Discord Adapter</b><br/>discord.js"]
+    ENGINE --> TV_ADAPTER["<b>TradingView Adapter</b><br/>Chart Automation"]
+
+    DISCORD_ADAPTER --> D_READY["discord:ready"]
+    DISCORD_ADAPTER --> D_MSG["discord:message"]
+    DISCORD_ADAPTER --> D_EMBED["<b>Discord Embed</b><br/>Signal + Chart Image"]
+
+    TV_ADAPTER --> TV_ALERT["tv:alert"]
+    TV_ADAPTER --> TV_CHART["tv:chart:update"]
+    TV_ADAPTER --> TV_CHART_IMG["<b>Chart Image</b><br/>Fibo / S/R Overlay"]
+    TV_ADAPTER --> TV_WEBHOOK["<b>Webhook</b><br/>TradingView to Bot"]
+
+    TV_WEBHOOK --> ENGINE
+    TV_CHART_IMG --> D_EMBED
+
+    classDef core fill:#e3f2fd,stroke:#1976d2,stroke-width:2px,color:#0d47a1
+    classDef adapter fill:#fff3e0,stroke:#f57c00,stroke-width:2px,color:#e65100
+    classDef event fill:#f3e5f5,stroke:#7b1fa2,stroke-width:1px,color:#4a148c
+    classDef output fill:#e8f5e9,stroke:#388e3c,stroke-width:2px,color:#1b5e20
+
+    class MUNA,ENGINE,CONFIG,INDEX core
+    class DISCORD_ADAPTER,TV_ADAPTER adapter
+    class D_READY,D_MSG,TV_ALERT,TV_CHART event
+    class D_EMBED,TV_CHART_IMG,TV_WEBHOOK output

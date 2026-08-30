@@ -56,6 +56,15 @@ Muna Development Trade: arsitektur bot multi-platform yang menghubungkan **Disco
 - `npm run logs:eval` — evaluasi `logs/bot.log`: ringkasan level, statistik command, delivery alert, top masalah + rekomendasi perbaikan
 - `node scripts/diag-discord.mjs` — diagnosa guild/channel Discord bot
 
+## Plan Versioning
+`plan.md` menggunakan versioning otomatis via git pre-commit hook:
+
+- **Hook**: `.git/hooks/pre-commit` (main repo hooks directory)
+- **Versi**: `v<patch>-<YYYYMMDD>` di YAML front matter `plan.md`
+- **Changelog**: `CHANGELOG.md` di-root repo, di-append otomatis setiap commit
+- **Instalasi hook**: `chmod +x .git/hooks/pre-commit`
+- **First run**: Buat `CHANGELOG.md` saat first commit yang modify `plan.md`
+
 ## Konvensi
 - Node.js ESM (`"type": "module"`).
 - Semua kredensial WAJIB lewat `.env`, tidak pernah hardcode.
@@ -66,3 +75,23 @@ Muna Development Trade: arsitektur bot multi-platform yang menghubungkan **Disco
 ## Keamanan
 - `.env` sudah ada di `.gitignore`. Jangan pernah log token.
 - Jika token bocor di chat/log, regenerasi di Discord Developer Portal.
+
+## Obsidian & Mermaid.js
+
+Project ini support Obsidian vault dan Mermaid.js diagram rendering:
+
+- **Vault**: Clone repo ke Obsidian vault folder; `plan.md` dan dokumentasi auto-render diagram Mermaid
+- **Mermaid**: Semua fenced code block ` ```mermaid ` akan render sebagai diagram interaktif di Obsidian
+- **Live Preview**: Install Obsidian "Mermaid.js" plugin atau gunakan Community Plugins → "Mermaid" untuk render real-time
+- **Editor**: Diagram arsitektur di AGENTS.md (baris 6-21) menggunakan Mermaid syntax; update dengan editor Mermaid online jika perlu
+
+### Contoh Mermaid Block
+\`\`\`mermaid
+flowchart TD
+    A[Discord] --> B[Muna Engine]
+    B --> C[TradingView]
+\`\`\`
+
+### Tips
+- Obsidian graph view dapat memvisualisasikan link antar file `plan.md`, `AGENTS.md`, dan changelog
+- Vault backup: commit reguler memastikan history aman di git
