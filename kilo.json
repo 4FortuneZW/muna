@@ -1,0 +1,12 @@
+{
+  "$schema": "https://app.kilo.ai/config.json",
+  "mcp": {
+    "local-server": {
+      "type": "local",
+      "command": ["node", "server.js"],
+      "environment": { "PORT": "3000" },
+      "enabled": true,
+      "timeout": 10000
+    }
+  }
+}

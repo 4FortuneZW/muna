@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Muna Chart - BTCUSD 5m</title>
+  <script src="lightweight-charts.standalone.production.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { 
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #1a1a1a;
+      color: #fff;
+      padding: 20px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #333;
+    }
+    .symbol-info {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+    .symbol {
+      font-size: 20px;
+      font-weight: 600;
+      color: #fff;
+    }
+    .interval {
+      font-size: 14px;
+      color: #888;
+      background: #2a2a2a;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+    .price-info {
+      text-align: right;
+    }
+    .current-price {
+      font-size: 20px;
+      font-weight: 600;
+      color: #26a69a;
+    }
+    .price-change {
+      font-size: 12px;
+      color: #888;
+    }
+    .source-info {
+      font-size: 10px;
+      color: #666;
+      margin-top: 4px;
+    }
+    #chart {
+      width: 800px;
+      height: 500px;
+      background: #1a1a1a;
+    }
+    .timestamp {
+      margin-top: 8px;
+      font-size: 11px;
+      color: #666;
+      text-align: center;
+    }
+    .error {
+      color: #ef5350;
+      padding: 10px;
+      background: #2a1a1a;
+      border-radius: 4px;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="symbol-info">
+      <div class="symbol" id="symbol">BTCUSD</div>
+      <div class="interval" id="interval">5m</div>
+    </div>
+    <div class="price-info">
+      <div class="current-price" id="price">Loading...</div>
+      <div class="price-change" id="change">--</div>
+      <div class="source-info" id="source">Source: --</div>
+    </div>
+  </div>
+  <div id="chart"></div>
+  <div class="timestamp" id="timestamp">Loading...</div>
+
+  <script>
+    // Configuration
+    const CONFIG = {
+      symbol: 'BTCUSDT',
+      interval: '5m',
+      width: 800,
+      height: 500,
+      binanceApi: 'https://api.binance.com/api/v3/klines',
+      limit: 50
+    };
+
+    // State
+    let chart = null;
+    let series = null;
+    let lastCandle = null;
+    let dataSource = 'unknown';
+
+    // Fetch real data from Binance
+    async function fetchBinanceKlines() {
+      const url = `${CONFIG.binanceApi}?symbol=${CONFIG.symbol}&interval=${CONFIG.interval}&limit=${CONFIG.limit}`;
+      
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`Binance API error: ${response.status} ${response.statusText}`);
+      }
+      
+      const raw = await response.json();
+      
+      // Binance klines format: [openTime, open, high, low, close, volume, closeTime, ...]
+      const data = raw.map(k => ({
+        time: Math.floor(k[0] / 1000), // Convert ms to seconds
+        open: parseFloat(k[1]),
+        high: parseFloat(k[2]),
+        low: parseFloat(k[3]),
+        close: parseFloat(k[4]),
+        volume: parseFloat(k[5])
+      }));
+      
+      return data;
+    }
+
+    // Fetch current price from Binance
+    async function fetchCurrentPrice() {
+      const url = `https://api.binance.com/api/v3/ticker/price?symbol=${CONFIG.symbol}`;
+      const response = await fetch(url);
+      const data = await response.json();
+      return parseFloat(data.price);
+    }
+
+    // Initialize chart with real data
+    async function initChart() {
+      const container = document.getElementById('chart');
+      
+      try {
+        // Show loading state
+        document.getElementById('timestamp').textContent = 'Fetching real market data...';
+        
+        // Fetch real data from Binance
+        const [historicalData, currentPrice] = await Promise.all([
+          fetchBinanceKlines(),
+          fetchCurrentPrice()
+        ]);
+        
+        dataSource = 'Binance API (real-time)';
+        
+        // Create chart
+        chart = LightweightCharts.createChart(container, {
+          width: CONFIG.width,
+          height: CONFIG.height,
+          layout: {
+            background: { type: 'solid', color: '#1a1a1a' },
+            textColor: '#d1d4dc',
+          },
+          grid: {
+            vertLines: { color: '#2a2a2a' },
+            horzLines: { color: '#2a2a2a' },
+          },
+          crosshair: {
+            mode: LightweightCharts.CrosshairMode.Normal,
+            vertLine: { color: '#555', width: 1, style: 2 },
+            horzLine: { color: '#555', width: 1, style: 2 },
+          },
+          timeScale: {
+            timeVisible: true,
+            secondsVisible: false,
+            borderColor: '#333',
+          },
+          rightPriceScale: {
+            borderColor: '#333',
+          },
+        });
+
+        series = chart.addSeries(LightweightCharts.CandlestickSeries, {
+          upColor: '#26a69a',
+          downColor: '#ef5350',
+          borderVisible: false,
+          wickUpColor: '#26a69a',
+          wickDownColor: '#ef5350',
+        });
+
+        // Load real historical data
+        series.setData(historicalData);
+        chart.timeScale().fitContent();
+        
+        // Update UI with real data
+        lastCandle = historicalData[historicalData.length - 1];
+        updatePriceDisplay(lastCandle, currentPrice);
+        
+        document.getElementById('source').textContent = `Source: ${dataSource}`;
+        document.getElementById('timestamp').textContent = 
+          `Updated: ${new Date().toLocaleString()} | Real data: ${historicalData.length} candles | Exchange: Binance`;
+        
+        console.log('Chart initialized with REAL market data:', historicalData.length, 'candles');
+        console.log('Last candle:', lastCandle);
+        console.log('Current price:', currentPrice);
+        
+        return { chart, series, lastCandle, currentPrice };
+        
+      } catch (error) {
+        console.error('Failed to fetch market data:', error);
+        document.getElementById('timestamp').innerHTML = 
+          `<span class="error">Error: ${error.message}. Using fallback data.</span>`;
+        
+        // Fallback to simulated data if API fails
+        return initChartWithFallback();
+      }
+    }
+
+    // Fallback with simulated data
+    function initChartWithFallback() {
+      const container = document.getElementById('chart');
+      dataSource = 'Simulated (fallback)';
+      
+      chart = LightweightCharts.createChart(container, {
+        width: CONFIG.width,
+        height: CONFIG.height,
+        layout: {
+          background: { type: 'solid', color: '#1a1a1a' },
+          textColor: '#d1d4dc',
+        },
+        grid: {
+          vertLines: { color: '#2a2a2a' },
+          horzLines: { color: '#2a2a2a' },
+        },
+        timeScale: {
+          timeVisible: true,
+          secondsVisible: false,
+          borderColor: '#333',
+        },
+        rightPriceScale: {
+          borderColor: '#333',
+        },
+      });
+
+      series = chart.addSeries(LightweightCharts.CandlestickSeries, {
+        upColor: '#26a69a',
+        downColor: '#ef5350',
+        borderVisible: false,
+        wickUpColor: '#26a69a',
+        wickDownColor: '#ef5350',
+      });
+
+      // Generate fallback data
+      const fallbackData = generateFallbackData(50);
+      series.setData(fallbackData);
+      chart.timeScale().fitContent();
+      
+      lastCandle = fallbackData[fallbackData.length - 1];
+      updatePriceDisplay(lastCandle, lastCandle.close);
+      
+      document.getElementById('source').textContent = `Source: ${dataSource}`;
+      document.getElementById('timestamp').textContent = 
+        `Updated: ${new Date().toLocaleString()} | Fallback data: ${fallbackData.length} candles`;
+      
+      return { chart, series, lastCandle };
+    }
+
+    // Generate fallback data (only used if API fails)
+    function generateFallbackData(count = 50) {
+      const data = [];
+      let price = 67000;
+      const now = Math.floor(Date.now() / 1000);
+      const intervalSeconds = 300;
+
+      for (let i = count; i >= 0; i--) {
+        const time = now - (i * intervalSeconds);
+        const volatility = 0.02;
+        const change = (Math.random() - 0.5) * price * volatility;
+        
+        const open = price;
+        const close = price + change;
+        const high = Math.max(open, close) + Math.random() * price * 0.01;
+        const low = Math.min(open, close) - Math.random() * price * 0.01;
+        
+        data.push({ time, open, high, low, close, volume: Math.random() * 100 });
+        price = close;
+      }
+      
+      return data;
+    }
+
+    // Update price display
+    function updatePriceDisplay(candle, currentPrice) {
+      const priceEl = document.getElementById('price');
+      const changeEl = document.getElementById('change');
+      
+      const displayPrice = currentPrice || candle.close;
+      priceEl.textContent = displayPrice.toFixed(2);
+      priceEl.style.color = displayPrice >= candle.open ? '#26a69a' : '#ef5350';
+      
+      const change = ((displayPrice - candle.open) / candle.open * 100).toFixed(2);
+      changeEl.textContent = `${change >= 0 ? '+' : ''}${change}%`;
+    }
+
+    // Simulate real-time update with real price
+    async function simulateRealtimeUpdate() {
+      if (!series || !lastCandle) return;
+      
+      try {
+        const currentPrice = await fetchCurrentPrice();
+        const newCandle = {
+          time: Math.floor(Date.now() / 1000),
+          open: lastCandle.close,
+          high: Math.max(lastCandle.close, currentPrice),
+          low: Math.min(lastCandle.close, currentPrice),
+          close: currentPrice,
+          volume: Math.random() * 10
+        };
+        
+        series.update(newCandle);
+        lastCandle = newCandle;
+        updatePriceDisplay(newCandle, currentPrice);
+        
+        document.getElementById('timestamp').textContent = 
+          `Updated: ${new Date().toLocaleString()} | Live: ${currentPrice.toFixed(2)}`;
+        
+        console.log('Realtime update:', newCandle);
+      } catch (error) {
+        console.error('Realtime update failed:', error);
+      }
+    }
+
+    // Start when DOM ready
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initChart);
+    } else {
+      initChart();
+    }
+
+    // Expose for testing
+    window.chartConfig = { 
+      initChart, 
+      simulateRealtimeUpdate, 
+      CONFIG, 
+      getLastCandle: () => lastCandle,
+      getDataSource: () => dataSource
+    };
+    console.log('Chart ready. Real-time Binance data sync enabled.');
+  </script>
+</body>
+</html>

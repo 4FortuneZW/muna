@@ -1,0 +1,20 @@
+{
+  "name": "muna-development-trade",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node --test --import ./test/setup.mjs \"test/**/*.test.js\"",
+    "tv:test": "node scripts/simulate-tv-alert.js",
+    "logs:eval": "node scripts/log-eval.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.5",
+    "lightweight-charts": "^5.2.1",
+    "mcp": "^1.4.2",
+    "playwright": "^1.62.1"
+  }
+}
