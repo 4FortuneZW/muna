@@ -1,5 +1,5 @@
-import http from 'node:http';
 import { logger } from '../core/logger.js';
+import { TvWebhookServer } from './webhook.js';
 
 const log = logger.scope('tradingview');
 
@@ -9,7 +9,7 @@ export class TradingViewAdapter {
   /** @type {import('../core/engine.js').Engine} */
   #engine;
   #timer = null;
-  #server = null;
+  #webhook = null;
 
   constructor(engine) {
     this.#engine = engine;
@@ -23,15 +23,29 @@ export class TradingViewAdapter {
         interval: alert.interval,
         message: alert.message,
       });
-      this.#engine.emit('discord:notify', alert);
+      this.#engine.emit('discord:notify', {
+        symbol: alert.symbol,
+        interval: alert.interval ?? this.#engine.config.tvChartInterval,
+        message: alert.message,
+        at: alert.at,
+      });
     });
   }
 
   async start() {
-    const { tvChartSymbol, tvChartInterval, tvWebhookPort } = this.#engine.config;
-    log.info('automation aktif', { symbol: tvChartSymbol, interval: tvChartInterval });
+    const { tvChartSymbol, tvChartInterval, tvWebhookPort, tvWebhookSecret } = this.#engine.config;
+    log.info('automasi aktif', { symbol: tvChartSymbol, interval: tvChartInterval });
 
-    this.#startWebhookServer(tvWebhookPort);
+    this.#webhook = new TvWebhookServer((alert) => {
+      this.#engine.dataBuffer.add(alert.symbol, {
+        price: alert.price,
+        interval: alert.interval,
+        message: alert.message,
+        at: alert.at,
+      });
+      this.#engine.emit('tv:alert', alert);
+    });
+    await this.#webhook.start(tvWebhookPort, tvWebhookSecret, tvChartSymbol);
 
     this.#timer = setInterval(() => {
       this.#engine.emit('tv:chart:update', {
@@ -42,65 +56,15 @@ export class TradingViewAdapter {
     }, 60_000);
   }
 
-  #startWebhookServer(port) {
-    this.#server = http.createServer((req, res) => {
-      this.#handleWebhook(req, res).catch((err) => {
-        log.error('webhook error', { error: err?.message ?? String(err), stack: err?.stack });
-        res.writeHead(500).end(JSON.stringify({ error: 'internal' }));
-      });
-    });
-    this.#server.listen(port, () => {
-      log.info('webhook server siap', { url: `http://localhost:${this.webhookPort}/webhook/tv` });
-    });
-  }
-
   get webhookPort() {
-    return this.#server?.listening
-      ? this.#server.address().port
+    return this.#webhook?.listening
+      ? (this.#webhook.address?.port ?? this.#engine.config.tvWebhookPort)
       : this.#engine.config.tvWebhookPort;
-  }
-
-  async #handleWebhook(req, res) {
-    if (req.method !== 'POST' || req.url !== '/webhook/tv') {
-      log.warn('webhook path/method salah', { method: req.method, url: req.url });
-      res.writeHead(404).end(JSON.stringify({ error: 'not found' }));
-      return;
-    }
-    if (req.headers['x-tv-secret'] !== this.#engine.config.tvWebhookSecret) {
-      log.warn('webhook ditolak: secret tidak valid', {
-        hint: 'Pastikan TradingView mengirim header x-tv-secret sesuai TV_WEBHOOK_SECRET.',
-      });
-      res.writeHead(401).end(JSON.stringify({ error: 'unauthorized' }));
-      return;
-    }
-
-    let body = '';
-    for await (const chunk of req) body += chunk;
-    let data = {};
-    try {
-      data = JSON.parse(body || '{}');
-    } catch {
-      log.warn('body webhook bukan JSON valid', { bodyLength: body.length });
-    }
-
-    log.info('alert diterima', {
-      source: 'webhook',
-      symbol: data.symbol ?? this.#engine.config.tvChartSymbol,
-      interval: data.interval ?? this.#engine.config.tvChartInterval,
-      message: data.message ?? '(tanpa pesan)',
-    });
-    this.#engine.emit('tv:alert', {
-      symbol: data.symbol ?? this.#engine.config.tvChartSymbol,
-      interval: data.interval ?? this.#engine.config.tvChartInterval,
-      message: data.message ?? '(tanpa pesan)',
-      at: new Date().toISOString(),
-    });
-    res.writeHead(200).end(JSON.stringify({ ok: true }));
   }
 
   async stop() {
     if (this.#timer) clearInterval(this.#timer);
-    if (this.#server) await new Promise((resolve) => this.#server.close(resolve));
+    if (this.#webhook) await this.#webhook.stop();
     log.info('adapter berhenti');
   }
 

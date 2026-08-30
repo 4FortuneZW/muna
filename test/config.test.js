@@ -38,8 +38,9 @@ test('config: TradingView TIDAK memerlukan API token', () => {
   const tvKeys = keys.filter((k) => k.toLowerCase().includes('tv'));
   assert.deepEqual(
     tvKeys.sort(),
-    ['tvChartInterval', 'tvChartSymbol', 'tvWebhookPort', 'tvWebhookSecret'],
-    'TV hanya boleh punya webhook port, webhook secret, symbol, dan interval',
+    ['tvChartInterval', 'tvChartSymbol', 'tvChartTimezone', 'tvChartWindow', 'tvWebhookPort', 'tvWebhookSecret'],
+    'TV hanya boleh punya webhook port, webhook secret, symbol, interval, window, dan timezone',
   );
   assert.ok(!/token|apikey|api_key|api[-_]?key/i.test(tvKeys.join(',')), 'tidak ada field API token untuk TV');
+  assert.equal(cfg.databasePath, ':memory:', 'default database path adalah :memory:');
 });

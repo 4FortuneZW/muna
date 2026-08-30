@@ -6,8 +6,11 @@ import { DiscordAdapter } from './adapters/discord.js';
 import { TradingViewAdapter } from './adapters/tradingview.js';
 import { commands } from './commands/index.js';
 import { routeMessage } from './commands/router.js';
+import { initDatabase, closeDatabase } from './db/index.js';
 
 const config = validateConfig();
+initDatabase(config.databasePath);
+
 const engine = new Engine(config);
 
 for (const [name, handler] of Object.entries(commands)) {
@@ -30,6 +33,7 @@ engine.boot();
 const shutdown = async (signal) => {
   logger.scope('engine').info('shutdown dimulai', { signal });
   await engine.shutdown();
+  closeDatabase();
   process.exit(0);
 };
 process.on('SIGINT', () => shutdown('SIGINT'));

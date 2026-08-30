@@ -1,5 +1,6 @@
 import { Client, GatewayIntentBits, Events, SlashCommandBuilder, REST, Routes } from 'discord.js';
 import { logger } from '../core/logger.js';
+import { retry } from '../core/retry.js';
 
 const log = logger.scope('discord');
 
@@ -66,6 +67,23 @@ export class DiscordAdapter {
       new SlashCommandBuilder()
         .setName('ping')
         .setDescription('Cek apakah Muna aktif'),
+      new SlashCommandBuilder()
+        .setName('sr')
+        .setDescription('Tampilkan Support/Resistance levels')
+        .addStringOption((option) => option.setName('ticker').setDescription('Symbol, misal BTCUSDT').setRequired(true)),
+      new SlashCommandBuilder()
+        .setName('pricelevel')
+        .setDescription('Tampilkan detailed price level analysis'),
+      new SlashCommandBuilder()
+        .setName('history')
+        .setDescription('Lihat historical signal')
+        .addStringOption((option) => option.setName('timestamp').setDescription('Timestamp, misal 2024-01-15 14:30').setRequired(true)),
+      new SlashCommandBuilder()
+        .setName('risk')
+        .setDescription('Analisis risk untuk potential trade')
+        .addStringOption((option) => option.setName('ticker').setDescription('Symbol, misal BTCUSDT').setRequired(true))
+        .addStringOption((option) => option.setName('direction').setDescription('long atau short').setRequired(true))
+        .addNumberOption((option) => option.setName('entry').setDescription('Entry price').setRequired(true)),
     ];
 
     const guildId = this.#engine.config.discordGuildId;
@@ -91,7 +109,8 @@ export class DiscordAdapter {
     }
 
     try {
-      const reply = await handler(this.#engine);
+      const args = interaction.options.data.map((opt) => opt.value);
+      const reply = await handler(this.#engine, ...args);
       log.info('slash command', {
         name: commandName,
         channelId: interaction.channelId,
@@ -189,7 +208,9 @@ export class DiscordAdapter {
   }
 
   async sendChannelMessage(channelId, content) {
-    const channel = await this.#client.channels.fetch(channelId);
-    return channel.send(content);
+    return retry(async () => {
+      const channel = await this.#client.channels.fetch(channelId);
+      return channel.send(content);
+    }, { attempts: 3, baseDelayMs: 1000 });
   }
 }

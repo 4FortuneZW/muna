@@ -11,10 +11,14 @@
     "logs:eval": "node scripts/log-eval.js"
   },
   "dependencies": {
+    "better-sqlite3": "^13.0.3",
     "discord.js": "^14.16.3",
     "dotenv": "^16.4.5",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.7.0",
     "lightweight-charts": "^5.2.1",
     "mcp": "^1.4.2",
-    "playwright": "^1.62.1"
+    "playwright": "^1.62.1",
+    "zod": "^4.5.4"
   }
 }

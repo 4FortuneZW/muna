@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { logger } from './logger.js';
+import { DataBuffer } from './data-buffer.js';
 
 /**
  * Muna Development Trade: event bus + command registry.
@@ -11,11 +12,17 @@ export class Engine extends EventEmitter {
   #commands = new Map();
   #eventCounts = new Map();
   #log;
+  #dataBuffer;
 
   constructor(config, log = logger) {
     super();
     this.config = config;
     this.#log = log.scope('engine');
+    this.#dataBuffer = new DataBuffer();
+  }
+
+  get dataBuffer() {
+    return this.#dataBuffer;
   }
 
   registerAdapter(adapter) {

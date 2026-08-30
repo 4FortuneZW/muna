@@ -90,14 +90,32 @@
 
   <script>
     // Configuration
+    const urlParams = new URLSearchParams(window.location.search);
     const CONFIG = {
-      symbol: 'BTCUSDT',
-      interval: '5m',
-      width: 800,
-      height: 500,
+      symbol: urlParams.get('symbol') || 'BTCUSDT',
+      interval: toBinanceInterval(urlParams.get('interval') || '15'),
+      width: Number(urlParams.get('width')) || 800,
+      height: Number(urlParams.get('height')) || 500,
+      window: Number(urlParams.get('window')) || 50,
+      timezone: urlParams.get('timezone') || 'Asia/Jakarta',
       binanceApi: 'https://api.binance.com/api/v3/klines',
-      limit: 50
+      limit: Number(urlParams.get('limit')) || 50
     };
+
+    function toBinanceInterval(value) {
+      if (!value) return '15m';
+      const trimmed = String(value).trim();
+      if (trimmed.endsWith('m')) return trimmed;
+      if (trimmed.endsWith('h')) return trimmed;
+      if (trimmed.endsWith('d')) return trimmed;
+      if (trimmed.endsWith('w')) return trimmed;
+      if (trimmed.endsWith('M')) return trimmed;
+      const num = Number(trimmed);
+      if (Number.isNaN(num)) return '15m';
+      if (num < 60) return `${num}m`;
+      if (num < 1440) return `${num / 60}h`;
+      return `${num / 1440}d`;
+    }
 
     // State
     let chart = null;
@@ -174,6 +192,7 @@
             timeVisible: true,
             secondsVisible: false,
             borderColor: '#333',
+            timezone: CONFIG.timezone,
           },
           rightPriceScale: {
             borderColor: '#333',
@@ -195,16 +214,29 @@
         // Update UI with real data
         lastCandle = historicalData[historicalData.length - 1];
         updatePriceDisplay(lastCandle, currentPrice);
+
+        // Add current price line for synchronization
+        let priceLine = null;
+        if (series && Number.isFinite(currentPrice)) {
+          priceLine = series.createPriceLine({
+            price: currentPrice,
+            color: '#FFA500',
+            lineWidth: 2,
+            lineStyle: 2,
+            axisLabelVisible: true,
+            title: 'Current',
+          });
+        }
         
         document.getElementById('source').textContent = `Source: ${dataSource}`;
         document.getElementById('timestamp').textContent = 
-          `Updated: ${new Date().toLocaleString()} | Real data: ${historicalData.length} candles | Exchange: Binance`;
+          `Updated: ${new Date().toLocaleString('id-ID', { timeZone: CONFIG.timezone })} | Real data: ${historicalData.length} candles | Exchange: Binance | WIB (UTC+7)`;
         
         console.log('Chart initialized with REAL market data:', historicalData.length, 'candles');
         console.log('Last candle:', lastCandle);
         console.log('Current price:', currentPrice);
         
-        return { chart, series, lastCandle, currentPrice };
+        return { chart, series, lastCandle, currentPrice, priceLine };
         
       } catch (error) {
         console.error('Failed to fetch market data:', error);
@@ -321,8 +353,21 @@
         lastCandle = newCandle;
         updatePriceDisplay(newCandle, currentPrice);
         
+        // Update price line to current price
+        if (window.chartPriceLine) {
+          series.removePriceLine(window.chartPriceLine);
+        }
+        window.chartPriceLine = series.createPriceLine({
+          price: currentPrice,
+          color: '#FFA500',
+          lineWidth: 2,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: 'Current',
+        });
+        
         document.getElementById('timestamp').textContent = 
-          `Updated: ${new Date().toLocaleString()} | Live: ${currentPrice.toFixed(2)}`;
+          `Updated: ${new Date().toLocaleString('id-ID', { timeZone: CONFIG.timezone })} | Live: ${currentPrice.toFixed(2)} | WIB (UTC+7)`;
         
         console.log('Realtime update:', newCandle);
       } catch (error) {
