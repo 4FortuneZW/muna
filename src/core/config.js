@@ -23,6 +23,8 @@ export function validateConfig() {
     tvWebhookPort: Number(process.env.TV_WEBHOOK_PORT ?? 8788),
     tvChartSymbol: process.env.TV_CHART_SYMBOL ?? 'BTCUSDT',
     tvChartInterval: process.env.TV_CHART_INTERVAL ?? '15',
+    tvChartWindow: Number(process.env.TV_CHART_WINDOW ?? 200),
+    tvChartTimezone: process.env.TV_CHART_TIMEZONE ?? 'Asia/Jakarta',
     commandPrefix: process.env.COMMAND_PREFIX ?? '!',
     logLevel: process.env.LOG_LEVEL ?? 'info',
   };

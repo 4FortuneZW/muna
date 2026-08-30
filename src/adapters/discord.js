@@ -66,6 +66,18 @@ export class DiscordAdapter {
       new SlashCommandBuilder()
         .setName('ping')
         .setDescription('Cek apakah Muna aktif'),
+      new SlashCommandBuilder()
+        .setName('chart')
+        .setDescription('Minta update chart TradingView'),
+      new SlashCommandBuilder()
+        .setName('status')
+        .setDescription('Lihat status bot dan konfigurasi'),
+      new SlashCommandBuilder()
+        .setName('price')
+        .setDescription('Lihat harga real-time dari Binance'),
+      new SlashCommandBuilder()
+        .setName('help')
+        .setDescription('Lihat deskripsi parameter command dan tools'),
     ];
 
     const guildId = this.#engine.config.discordGuildId;
@@ -91,6 +103,7 @@ export class DiscordAdapter {
     }
 
     try {
+      await interaction.deferReply();
       const reply = await handler(this.#engine);
       log.info('slash command', {
         name: commandName,
@@ -99,7 +112,14 @@ export class DiscordAdapter {
         ok: true,
         latencyMs: Date.now() - start,
       });
-      await interaction.reply(reply ?? 'OK');
+      if (reply && typeof reply === 'object' && reply.files) {
+        await interaction.followUp({
+          content: reply.content ?? 'OK',
+          files: reply.files,
+        });
+      } else {
+        await interaction.editReply(reply ?? 'OK');
+      }
     } catch (err) {
       log.error('slash command gagal', {
         name: commandName,
@@ -110,10 +130,14 @@ export class DiscordAdapter {
         error: err?.message ?? String(err),
         stack: err?.stack,
       });
-      await interaction.reply({
-        content: 'Command gagal dijalankan. Error sudah dicatat di log engine.',
-        ephemeral: true,
-      });
+      try {
+        await interaction.reply({
+          content: 'Command gagal dijalankan. Error sudah dicatat di log engine.',
+          ephemeral: true,
+        });
+      } catch {
+        // interaction may already be expired
+      }
     }
   }
 
@@ -178,6 +202,10 @@ export class DiscordAdapter {
         error: err?.message ?? String(err),
       });
     }
+  }
+
+  get client() {
+    return this.#client;
   }
 
   async start() {

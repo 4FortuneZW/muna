@@ -73,6 +73,15 @@ async function test() {
     console.log(`✅ Price validation passed: ${currentPrice} is within realistic BTC range`);
   } else {
     console.error(`❌ Price validation failed: ${currentPrice} is outside realistic BTC range`);
+    process.exitCode = 1;
+  }
+
+  const dataSource = info.dataSource;
+  if (dataSource !== 'Binance API (real-time)') {
+    console.error(`❌ Data source validation failed: expected "Binance API (real-time)", got "${dataSource}"`);
+    process.exitCode = 1;
+  } else {
+    console.log(`✅ Data source validation passed: using real Binance API data`);
   }
   
   console.log('Taking screenshot...');

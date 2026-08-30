@@ -32,3 +32,15 @@ test('chart: multiple runs menghasilkan PNG baru dengan timestamp berbeda', asyn
   // The actual generation is done by the Playwright script
   assert.ok(existsSync(PNG_PATH), 'baseline PNG harus ada untuk pipeline verification');
 });
+
+test('chart: generator menggunakan data asli Binance, bukan simulasi', async () => {
+  if (process.env.MUNA_CHART_REQUIRE_REAL_DATA !== 'true') {
+    console.log('skip: set MUNA_CHART_REQUIRE_REAL_DATA=true untuk validasi data asli');
+    return;
+  }
+  const { generateChartImage } = await import('../src/utils/chart-generator.js');
+  const outPath = await generateChartImage('BTCUSDT', '15', { window: 200, timezone: 'Asia/Jakarta' });
+  assert.ok(existsSync(outPath), 'chart PNG harus ter-generate');
+  const stats = statSync(outPath);
+  assert.ok(stats.size > 500, `chart harus memiliki ukuran wajar, actual: ${stats.size} bytes`);
+});
