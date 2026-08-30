@@ -1,0 +1,60 @@
+---
+config:
+  theme: default
+  flowchart:
+    htmlLabels: true
+    curve: basis
+    padding: 20
+    nodeSpacing: 50
+    rankSpacing: 60
+---
+flowchart TB
+    ROOT["<b>Muna Development Trade</b><br/>Repository Root"]
+
+    ROOT --> SRC["<b>src/</b><br/>Application Code"]
+    ROOT --> TEST["<b>test/</b><br/>node:test Suite"]
+    ROOT --> DOCS["<b>docs/obsidian/</b><br/>Mermaid Diagrams"]
+    ROOT --> KILO[".kilo/<br/>Agents + Plans"]
+    ROOT --> CONFIG["<b>Config Files</b><br/>AGENTS.md, plan.md, package.json"]
+
+    SRC --> INDEX["<b>index.js</b><br/>Boot Engine"]
+    SRC --> CORE["<b>core/</b>"]
+    SRC --> ADAPTERS["<b>adapters/</b>"]
+    SRC --> COMMANDS["<b>commands/</b><br/>Command Registry"]
+
+    CORE --> ENGINE["<b>engine.js</b><br/>Event Bus"]
+    CORE --> CFG["<b>config.js</b><br/>ENV Loader"]
+
+    ADAPTERS --> DISCORD["<b>discord.js</b>"]
+    ADAPTERS --> TV["<b>tradingview.js</b>"]
+
+    INDEX --> ENGINE
+    ENGINE --> DISCORD
+    ENGINE --> TV
+
+    TEST --> SETUP["<b>setup.mjs</b><br/>Log Isolation"]
+    TEST --> T_CORE["engine + config tests"]
+    TEST --> T_ADAPTER["adapter tests"]
+    TEST --> T_CMD["command tests"]
+
+    DOCS --> D_ARCH["architecture.mmd"]
+    DOCS --> D_VER["plan-versioning.mmd"]
+    DOCS --> D_ROAD["project-roadmap.mmd"]
+
+    KILO --> AGENT["agent/"]
+    KILO --> PLANS["plans/"]
+    KILO --> SCRIPTS["run-script.sh<br/>setup-script.sh"]
+
+    classDef root fill:#bbdefb,stroke:#1976d2,stroke-width:3px,color:#0d47a1
+    classDef folder fill:#e1f5fe,stroke:#0277bd,stroke-width:2px,color:#01579b
+    classDef file fill:#ffffff,stroke:#455a64,stroke-width:1px,color:#263238
+    classDef test fill:#e8f5e9,stroke:#388e3c,stroke-width:1px,color:#1b5e20
+    classDef doc fill:#fff3e0,stroke:#f57c00,stroke-width:1px,color:#e65100
+    classDef kilo fill:#f3e5f5,stroke:#7b1fa2,stroke-width:1px,color:#4a148c
+
+    class ROOT root
+    class SRC,CONFIG folder
+    class INDEX,CORE,ADAPTERS,COMMANDS,ENGINE,CFG,DISCORD,TV folder
+    class AGENT,PLANS,SCRIPTS kilo
+    class D_ARCH,D_VER,D_ROAD doc
+    class SETUP,T_CORE,T_ADAPTER,T_CMD test
