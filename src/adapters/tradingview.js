@@ -28,10 +28,17 @@ export class TradingViewAdapter {
   }
 
   async start() {
-    const { tvChartSymbol, tvChartInterval, tvWebhookPort } = this.#engine.config;
+    const { tvChartSymbol, tvChartInterval, tvWebhookPort, tvWebhookPublicUrl } = this.#engine.config;
     log.info('automation aktif', { symbol: tvChartSymbol, interval: tvChartInterval });
 
     this.#startWebhookServer(tvWebhookPort);
+
+    if (tvWebhookPublicUrl) {
+      log.info('webhook publik', {
+        url: `${tvWebhookPublicUrl}/webhook/tv`,
+        hint: 'Gunakan URL ini sebagai target TradingView/webhook.',
+      });
+    }
 
     this.#timer = setInterval(() => {
       this.#engine.emit('tv:chart:update', {

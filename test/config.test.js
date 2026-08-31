@@ -38,8 +38,8 @@ test('config: TradingView TIDAK memerlukan API token', () => {
   const tvKeys = keys.filter((k) => k.toLowerCase().includes('tv'));
   assert.deepEqual(
     tvKeys.sort(),
-    ['tvChartInterval', 'tvChartSymbol', 'tvWebhookPort', 'tvWebhookSecret'],
-    'TV hanya boleh punya webhook port, webhook secret, symbol, dan interval',
+    ['tvChartInterval', 'tvChartSymbol', 'tvWebhookPort', 'tvWebhookPublicUrl', 'tvWebhookSecret'],
+    'TV hanya boleh punya webhook port, webhook secret, public url, symbol, dan interval',
   );
   assert.ok(!/token|apikey|api_key|api[-_]?key/i.test(tvKeys.join(',')), 'tidak ada field API token untuk TV');
 });

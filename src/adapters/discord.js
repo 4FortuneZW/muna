@@ -66,6 +66,21 @@ export class DiscordAdapter {
       new SlashCommandBuilder()
         .setName('ping')
         .setDescription('Cek apakah Muna aktif'),
+      new SlashCommandBuilder()
+        .setName('testalert')
+        .setDescription('Kirim test alert ke Discord untuk verifikasi'),
+      new SlashCommandBuilder()
+        .setName('srscan')
+        .setDescription('Scan S/R untuk symbol watchlist'),
+      new SlashCommandBuilder()
+        .setName('srwatchlist')
+        .setDescription('Lihat watchlist aktif dan status S/R terbaru'),
+      new SlashCommandBuilder()
+        .setName('sron')
+        .setDescription('Aktifkan scanner S/R'),
+      new SlashCommandBuilder()
+        .setName('sroff')
+        .setDescription('Nonaktifkan scanner S/R'),
     ];
 
     const guildId = this.#engine.config.discordGuildId;
@@ -161,10 +176,23 @@ export class DiscordAdapter {
       log.warn('alert dilewati: channelId tidak tersedia', { symbol: payload.symbol });
       return;
     }
-    const content =
-      payload.content ?? `[TV] ${payload.symbol} (${payload.interval}): ${payload.message}`;
+
     try {
-      await this.sendChannelMessage(channelId, content);
+      if (payload.embed) {
+        const channel = await this.#client.channels.fetch(channelId).catch((err) => {
+          log.error('fetch channel gagal', { channelId, error: err?.message });
+          return null;
+        });
+        if (!channel) {
+          throw new Error(`Channel tidak ditemukan: ${channelId}`);
+        }
+        await channel.send({ embeds: [payload.embed] });
+      } else {
+        const content =
+          payload.content ?? `[TV] ${payload.symbol} (${payload.interval}): ${payload.message}`;
+        await this.sendChannelMessage(channelId, content);
+      }
+
       log.info('alert terkirim', {
         channelId,
         latencyMs: Date.now() - start,
@@ -189,7 +217,16 @@ export class DiscordAdapter {
   }
 
   async sendChannelMessage(channelId, content) {
-    const channel = await this.#client.channels.fetch(channelId);
+    if (!channelId) {
+      throw new Error('channelId kosong');
+    }
+    const channel = await this.#client.channels.fetch(channelId).catch((err) => {
+      log.error('fetch channel gagal', { channelId, error: err?.message });
+      return null;
+    });
+    if (!channel) {
+      throw new Error(`Channel tidak ditemukan: ${channelId}`);
+    }
     return channel.send(content);
   }
 }

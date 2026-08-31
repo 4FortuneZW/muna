@@ -1637,3 +1637,237 @@ flowchart LR
     K --> L[Scale up: Successful]
 ```
 
+---
+
+## SR Alert Testing Plan (Binance → Internal → Discord)
+
+### Objective
+Bangun dan uji sistem deteksi Support/Resistance (S/R) pada **Lower Time Frame (LTF)** menggunakan data harga real dari **Binance API**, validasi secara internal (tanpa Discord) terlebih dahulu, kemudian integrasikan ke Discord jika hasil internal memuaskan.
+
+### Scope
+- **Data Source**: Binance REST API (`/api/v3/klines`) untuk data OHLC LTF (1m, 5m, 15m)
+- **Analysis**: Deteksi S/R zone, swing high/low, dan trigger harga menyentuh level
+- **Output Awal**: Internal alert (console + file log) untuk validasi algoritma
+- **Output Akhir**: Discord embed alert setelah internal testing lolos
+- **Coverage**: Multi-coin scan (watchlist Binance USDT pair)
+
+---
+
+### Phase SR-1: Data Foundation (Binance Integration)
+
+| Priority | Task | Dependencies | Risk |
+|----------|------|--------------|------|
+| P0 | Binance REST client (fetch klines LTF) | None | LOW |
+| P0 | Symbol watchlist management (USDT pairs) | None | LOW |
+| P1 | OHLC data normalization + validation | P0 | LOW |
+| P1 | Rate limit handling + retry | P0 | MEDIUM |
+| P2 | Error fallback (mock data) | P1 | LOW |
+
+#### Task SR-1.1: Binance REST Client
+- **File**: `src/adapters/binance.js`
+- **Endpoint**: `GET /api/v3/klines?symbol={SYMBOL}&interval={1m|5m|15m}&limit=100`
+- **Return**: Array of `{ time, open, high, low, close, volume }`
+- **Config**: `BINANCE_API_URL` (default: `https://api.binance.com/api/v3`), `BINANCE_REQUEST_TIMEOUT_MS`
+
+#### Task SR-1.2: Symbol Watchlist
+- **File**: `src/core/symbols.js`
+- **Default Watchlist**: Top 30 USDT pairs by volume (BTC, ETH, BNB, SOL, XRP, ADA, DOGE, DOT, MATIC, LTC, dll)
+- **Config**: `SR_WATCHLIST` (comma-separated), `SR_SCAN_INTERVAL_MS` (default: 30000)
+
+---
+
+### Phase SR-2: S/R Detection Engine (LTF)
+
+| Priority | Task | Dependencies | Risk |
+|----------|------|--------------|------|
+| P0 | Swing high/low detection (LTF) | SR-1 | MEDIUM |
+| P0 | Pivot point calculation (daily + weekly) | SR-1 | LOW |
+| P1 | Volume profile level detection | SR-1 | MEDIUM |
+| P1 | S/R zone clustering + tolerance | P0 | MEDIUM |
+| P2 | ATR-based noise filtering | P0 | LOW |
+
+#### Task SR-2.1: Swing Detection Algorithm
+- **File**: `src/analysis/swing.js`
+- **Logic**:
+  1. Ambil N candle terakhir (default 50 untuk 5m, 100 untuk 1m)
+  2. Deteksi swing high: high[i] > high[i-1] && high[i] > high[i+1]
+  3. Deteksi swing low: low[i] < low[i-1] && low[i] < low[i+1]
+  4. Filter dengan ATR: swing harus > 1.5x ATR untuk menghindari noise
+  5. Kembalikan array `{ price, type: 'high'|'low', time, strength }`
+
+#### Task SR-2.2: Pivot Points
+- **File**: `src/analysis/pivot.js`
+- **Daily Pivot**: R3, R2, R1, PP, S1, S2, S3
+- **Weekly Pivot**: R3, R2, R1, PP, S1, S2, S3 (untuk konteks SR lebih kuat)
+- **Formula Classic**: PP = (high + low + close) / 3
+
+#### Task SR-2.3: Volume Profile
+- **File**: `src/analysis/volume.js`
+- **POC (Point of Control)**: Price dengan volume terbanyak dalam window
+- **LVN (Low Volume Node)**: Area dengan volume rendah (potensi break cepat)
+- **HVN (High Volume Node)**: Area dengan volume tinggi (support/resistance kuat)
+
+#### Task SR-2.4: Zone Clustering
+- **File**: `src/analysis/zones.js`
+- **Logic**:
+  1. Kumpulkan semua level (swing, pivot, volume)
+  2. Cluster level dalam tolerance 0.3% - 0.5%
+  3. Hitung strength berdasarkan confluence count
+  4. Kembalikan sorted zones: `{ price, type, strength, methods: ['swing','pivot','volume'] }`
+
+---
+
+### Phase SR-3: Alert Trigger & Internal Testing
+
+| Priority | Task | Dependencies | Risk |
+|----------|------|--------------|------|
+| P0 | Price proximity checker | SR-2 | LOW |
+| P0 | Alert cooldown + deduplication | SR-2 | LOW |
+| P1 | Internal alert formatter (console/file) | SR-2 | LOW |
+| P1 | Multi-coin scan loop | SR-2 | MEDIUM |
+| P2 | Historical backtest validation | SR-2 | HIGH |
+
+#### Task SR-3.1: Proximity Checker
+- **File**: `src/analysis/trigger.js`
+- **Logic**:
+  1. Fetch current price dari Binance ticker
+  2. Cek jarak harga ke setiap S/R zone
+  3. Trigger alert jika jarak <= 0.2% (near level)
+  4. Trigger signal jika harga menyentuh/menembus level dengan volume konfirmasi
+
+#### Task SR-3.2: Internal Alert Output
+- **File**: `src/adapters/console.js` (NEW)
+- **Format**:
+  ```
+  [SR ALERT] BTCUSDT 5m
+  Price: $67,250.00
+  Nearest Resistance: $67,400.00 (0.22% above) - STRONG (swing + pivot confluence)
+  Nearest Support: $66,800.00 (0.67% below) - MEDIUM (volume POC)
+  Trigger: Price approaching resistance zone
+  ```
+- **Output**: Console + file `logs/sr-alerts.log` (append mode)
+
+#### Task SR-3.3: Multi-Coin Scanner
+- **File**: `src/analysis/scanner.js`
+- **Loop**: Setiap `SR_SCAN_INTERVAL_MS` (default 30 detik)
+- **Process**:
+  1. Ambil watchlist aktif
+  2. Untuk setiap coin: fetch klines + current price
+  3. Hitung S/R zones
+  4. Cek proximity trigger
+  5. Log alert jika trigger
+- **Concurrency**: Max 5 parallel requests ke Binance untuk avoid rate limit
+
+---
+
+### Phase SR-4: Internal Validation Test Suite
+
+| Priority | Task | Dependencies | Risk |
+|----------|------|--------------|------|
+| P0 | Unit test: swing detection | SR-2 | LOW |
+| P0 | Unit test: pivot calculation | SR-2 | LOW |
+| P0 | Unit test: zone clustering | SR-2 | MEDIUM |
+| P1 | Integration test: Binance fetch + S/R | SR-1, SR-2 | MEDIUM |
+| P1 | Integration test: scanner loop | SR-3 | MEDIUM |
+| P2 | Backtest: accuracy S/R detection | SR-2 | HIGH |
+
+#### Task SR-4.1: Unit Tests
+- **File**: `test/swing.test.js`, `test/pivot.test.js`, `test/zones.test.js`
+- **Coverage**: 80%+ pada logic S/R detection
+- **Fixture**: Mock klines data (static array) untuk deterministic testing
+
+#### Task SR-4.2: Integration Tests
+- **File**: `test/scanner.test.js`
+- **Flow**:
+  1. Fetch real data BTCUSDT 5m dari Binance
+  2. Run swing detection
+  3. Assert ada swing high/low yang valid
+  4. Assert zone clustering menghasilkan min 3 level
+  5. Assert proximity checker mendeteksi level terdekat
+
+#### Task SR-4.3: Backtest Validation
+- **File**: `test/backtest-sr.test.js`
+- **Logic**:
+  1. Ambil 100 candle historis
+  2. Hitung S/R zones pada tiap 20 candle (rolling window)
+  3. Cek berapa % level yang benar-benar menjadi support/resistance (harga rebound/reject)
+  4. Target akurasi: > 65% untuk zona kuat (strength >= 3 confluence)
+
+---
+
+### Phase SR-5: Discord Integration (After Internal Pass)
+
+| Priority | Task | Dependencies | Risk |
+|----------|------|--------------|------|
+| P0 | Discord embed formatter untuk SR alert | SR-3 | LOW |
+| P0 | Discord command `/srscan` untuk manual trigger | SR-3 | LOW |
+| P1 | Auto-alert Discord channel | SR-3 | MEDIUM |
+| P1 | Alert priority (info vs signal) | SR-3 | LOW |
+| P2 | Image chart dengan S/R overlay | SR-2 | MEDIUM |
+
+#### Task SR-5.1: Discord Embed Format
+```json
+{
+  "title": "SR Alert - BTCUSDT (5m)",
+  "color": 0x26a69a,
+  "fields": [
+    { "name": "Price", "value": "$67,250.00", "inline": true },
+    { "name": "Nearest Resistance", "value": "$67,400.00 (0.22%)\nStrength: STRONG", "inline": true },
+    { "name": "Nearest Support", "value": "$66,800.00 (0.67%)\nStrength: MEDIUM", "inline": true }
+  ],
+  "footer": "Trigger: Price approaching resistance | Source: Binance LTF"
+}
+```
+
+#### Task SR-5.2: Slash Command
+- `/srscan <symbol>` - Manual scan S/R untuk coin tertentu
+- `/srwatchlist` - Lihat watchlist aktif dan status S/R terbaru
+- `/sroff` / `/sron` - Toggle scanner
+
+---
+
+### Execution Order
+
+1. **Week 1**: SR-1 (Binance data) + SR-2 (S/R engine)
+2. **Week 2**: SR-3 (alert trigger) + SR-4 (internal testing)
+3. **Week 3**: SR-5 (Discord integration) after internal validation passes
+
+### Stop Criteria (Internal Testing)
+- [ ] 80%+ unit test pass rate pada S/R detection
+- [ ] Integration test: fetch 5 coin, detect S/R zones tanpa error
+- [ ] Backtest: akurasi S/R detection >= 60% pada data historis
+- [ ] Zero crash dalam 1 jam continuous scan (30 detik interval)
+- [ ] Alert false positive rate < 30% (visual validation manual 100 alert)
+
+### Rollback Criteria
+- Binance API rate limit terlalu ketat (>429 frequent) → gunakan cache + fallback
+- S/R detection akurasi < 50% → revisit swing detection + ATR filter
+- Multi-coin scan timeout (>5 detik per coin) → kurangi watchlist + increase concurrency gap
+
+### File Structure Target
+```
+src/
+  adapters/
+    binance.js          # NEW - Binance REST client
+    console.js          # NEW - Internal alert output
+  analysis/
+    swing.js            # NEW - Swing high/low detection
+    pivot.js            # NEW - Pivot point calculation
+    volume.js           # NEW - Volume profile (POC/LVN/HVN)
+    zones.js            # NEW - S/R zone clustering
+    trigger.js          # NEW - Proximity + trigger logic
+    scanner.js          # NEW - Multi-coin scan loop
+test/
+  swing.test.js         # NEW
+  pivot.test.js         # NEW
+  zones.test.js         # NEW
+  scanner.test.js       # NEW
+  backtest-sr.test.js   # NEW
+```
+
+---
+
+## Post-MVP Command Roadmap
+
+### Phase 2 Commands (After MVP)
+
