@@ -67,20 +67,17 @@ export class DiscordAdapter {
         .setName('ping')
         .setDescription('Cek apakah Muna aktif'),
       new SlashCommandBuilder()
-        .setName('testalert')
-        .setDescription('Kirim test alert ke Discord untuk verifikasi'),
+        .setName('chart')
+        .setDescription('Minta update chart TradingView'),
       new SlashCommandBuilder()
-        .setName('srscan')
-        .setDescription('Scan S/R untuk symbol watchlist'),
+        .setName('status')
+        .setDescription('Lihat status bot dan konfigurasi'),
       new SlashCommandBuilder()
-        .setName('srwatchlist')
-        .setDescription('Lihat watchlist aktif dan status S/R terbaru'),
+        .setName('price')
+        .setDescription('Lihat harga real-time dari Binance'),
       new SlashCommandBuilder()
-        .setName('sron')
-        .setDescription('Aktifkan scanner S/R'),
-      new SlashCommandBuilder()
-        .setName('sroff')
-        .setDescription('Nonaktifkan scanner S/R'),
+        .setName('help')
+        .setDescription('Lihat deskripsi parameter command dan tools'),
     ];
 
     const guildId = this.#engine.config.discordGuildId;
@@ -106,6 +103,7 @@ export class DiscordAdapter {
     }
 
     try {
+      await interaction.deferReply();
       const reply = await handler(this.#engine);
       log.info('slash command', {
         name: commandName,
@@ -114,7 +112,14 @@ export class DiscordAdapter {
         ok: true,
         latencyMs: Date.now() - start,
       });
-      await interaction.reply(reply ?? 'OK');
+      if (reply && typeof reply === 'object' && reply.files) {
+        await interaction.followUp({
+          content: reply.content ?? 'OK',
+          files: reply.files,
+        });
+      } else {
+        await interaction.editReply(reply ?? 'OK');
+      }
     } catch (err) {
       log.error('slash command gagal', {
         name: commandName,
@@ -125,10 +130,14 @@ export class DiscordAdapter {
         error: err?.message ?? String(err),
         stack: err?.stack,
       });
-      await interaction.reply({
-        content: 'Command gagal dijalankan. Error sudah dicatat di log engine.',
-        ephemeral: true,
-      });
+      try {
+        await interaction.reply({
+          content: 'Command gagal dijalankan. Error sudah dicatat di log engine.',
+          ephemeral: true,
+        });
+      } catch {
+        // interaction may already be expired
+      }
     }
   }
 
@@ -176,23 +185,10 @@ export class DiscordAdapter {
       log.warn('alert dilewati: channelId tidak tersedia', { symbol: payload.symbol });
       return;
     }
-
+    const content =
+      payload.content ?? `[TV] ${payload.symbol} (${payload.interval}): ${payload.message}`;
     try {
-      if (payload.embed) {
-        const channel = await this.#client.channels.fetch(channelId).catch((err) => {
-          log.error('fetch channel gagal', { channelId, error: err?.message });
-          return null;
-        });
-        if (!channel) {
-          throw new Error(`Channel tidak ditemukan: ${channelId}`);
-        }
-        await channel.send({ embeds: [payload.embed] });
-      } else {
-        const content =
-          payload.content ?? `[TV] ${payload.symbol} (${payload.interval}): ${payload.message}`;
-        await this.sendChannelMessage(channelId, content);
-      }
-
+      await this.sendChannelMessage(channelId, content);
       log.info('alert terkirim', {
         channelId,
         latencyMs: Date.now() - start,
@@ -208,6 +204,10 @@ export class DiscordAdapter {
     }
   }
 
+  get client() {
+    return this.#client;
+  }
+
   async start() {
     await this.#client.login(this.#engine.config.discordToken);
   }
@@ -217,16 +217,7 @@ export class DiscordAdapter {
   }
 
   async sendChannelMessage(channelId, content) {
-    if (!channelId) {
-      throw new Error('channelId kosong');
-    }
-    const channel = await this.#client.channels.fetch(channelId).catch((err) => {
-      log.error('fetch channel gagal', { channelId, error: err?.message });
-      return null;
-    });
-    if (!channel) {
-      throw new Error(`Channel tidak ditemukan: ${channelId}`);
-    }
+    const channel = await this.#client.channels.fetch(channelId);
     return channel.send(content);
   }
 }

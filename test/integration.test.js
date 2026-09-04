@@ -281,7 +281,7 @@ test('UC-13: long-running chart command tidak memblokir event lain', async () =>
   assert.equal(outgoing.at(-1).kind, 'reply');
 });
 
-test('UC-14: slash /chart dan /status terdaftar bersamaan', async () => {
+test('UC-14: semua slash command terdaftar bersamaan', async () => {
   const engine = new Engine({ discordToken: 'dummy', discordClientId: 'client-123', discordGuildId: 'guild-1' });
   const { DiscordAdapter } = await import('../src/adapters/discord.js');
   const adapter = new DiscordAdapter(engine);
@@ -290,6 +290,8 @@ test('UC-14: slash /chart dan /status terdaftar bersamaan', async () => {
   assert.match(source, /setName\('ping'\)/);
   assert.match(source, /setName\('chart'\)/);
   assert.match(source, /setName\('status'\)/);
+  assert.match(source, /setName\('price'\)/);
+  assert.match(source, /setName\('help'\)/);
 });
 
 test('UC-15: /price mengembalikan harga real-time dari Binance', async () => {
@@ -302,4 +304,24 @@ test('UC-15: /price mengembalikan harga real-time dari Binance', async () => {
   const reply = await commands.price(engine);
   assert.ok(reply && typeof reply === 'object', 'price harus mengembalikan objek reply');
   assert.ok(reply.content?.includes('BTCUSDT'), 'price harus menyebut symbol');
+});
+
+test('UC-16: /help menampilkan dokumentasi semua tools dan parameter', async () => {
+  const engine = new Engine({ tvChartSymbol: 'BTCUSDT', tvChartInterval: '15', tvChartWindow: 200, tvChartTimezone: 'Asia/Jakarta', tvWebhookPort: 8788 });
+  for (const [name, handler] of Object.entries(commands)) {
+    engine.registerCommand(name, handler);
+  }
+  const outgoing = [];
+  engine.on('discord:reply', (p) => outgoing.push(p));
+  const reply = await commands.help(engine);
+  assert.ok(reply && typeof reply === 'object', 'help harus mengembalikan objek reply');
+  const text = reply.content;
+  assert.ok(text.includes('/chart'), 'help harus menyebut /chart');
+  assert.ok(text.includes('/price'), 'help harus menyebut /price');
+  assert.ok(text.includes('/status'), 'help harus menyebut /status');
+  assert.ok(text.includes('/help'), 'help harus menyebut /help');
+  assert.ok(text.includes('symbol'), 'help harus menjelaskan parameter symbol');
+  assert.ok(text.includes('interval'), 'help harus menjelaskan parameter interval');
+  assert.ok(text.includes('window'), 'help harus menjelaskan parameter window');
+  assert.ok(text.includes('timezone'), 'help harus menjelaskan parameter timezone');
 });

@@ -1,5 +1,5 @@
 ---
-version: v3-20260904
+version: v4-20260904
 title: TradingView → Discord Alert Automation - Project Plan
 created: 2026-08-30
 updated: 2026-09-04

@@ -19,7 +19,7 @@ test('discord: adapter tidak boleh mengimpor adapter lain (arsitektur event bus)
   assert.match(source, /from 'discord\.js'/);
 });
 
-test('discord: slash command terdaftar untuk ping dan chart', async () => {
+test('discord: slash command terdaftar untuk ping, chart, status, price, dan help', async () => {
   const engine = new Engine({ discordToken: 'dummy', discordClientId: 'client-123', discordGuildId: 'guild-1' });
   const adapter = new DiscordAdapter(engine);
 
@@ -27,6 +27,9 @@ test('discord: slash command terdaftar untuk ping dan chart', async () => {
   const source = readFileSync(new URL('../src/adapters/discord.js', import.meta.url), 'utf8');
   assert.match(source, /setName\('ping'\)/);
   assert.match(source, /setName\('chart'\)/);
+  assert.match(source, /setName\('status'\)/);
+  assert.match(source, /setName\('price'\)/);
+  assert.match(source, /setName\('help'\)/);
 });
 
 test('discord: slash command ping dijalankan via interaction', async () => {
@@ -211,4 +214,46 @@ test('discord: slash command price menampilkan harga Binance', async () => {
   assert.ok(interaction.deferred, 'slash price harus deferReply');
   const text = interaction.edited || '';
   assert.ok(text.includes('BTCUSDT'), 'price harus menyebut symbol');
+});
+
+test('discord: slash command help menampilkan dokumentasi command', async () => {
+  const engine = new Engine({ discordToken: 'dummy', tvChartSymbol: 'BTCUSDT', tvChartInterval: '15', tvChartWindow: 200, tvChartTimezone: 'Asia/Jakarta', tvWebhookPort: 8788 });
+  for (const [name, handler] of Object.entries(commands)) {
+    engine.registerCommand(name, handler);
+  }
+  const adapter = new DiscordAdapter(engine);
+  const client = adapter.client;
+
+  const interaction = {
+    isChatInputCommand: () => true,
+    commandName: 'help',
+    channelId: 'ch-1',
+    deferred: false,
+    replies: [],
+    async deferReply() {
+      this.deferred = true;
+      this.replies.push({ type: 'deferred' });
+    },
+    async editReply(content) {
+      this.edited = typeof content === 'string' ? content : content?.content ?? JSON.stringify(content);
+    },
+    async reply(content) {
+      this.replied = content;
+    },
+    user: { username: 'u1' },
+  };
+
+  client.emit(Events.InteractionCreate, interaction);
+  await new Promise((r) => setTimeout(r, 10));
+
+  assert.ok(interaction.deferred, 'slash help harus deferReply');
+  const text = interaction.edited || '';
+  assert.ok(text.includes('/chart'), 'help harus menyebut /chart');
+  assert.ok(text.includes('/price'), 'help harus menyebut /price');
+  assert.ok(text.includes('/status'), 'help harus menyebut /status');
+  assert.ok(text.includes('/help'), 'help harus menyebut /help');
+  assert.ok(text.includes('symbol'), 'help harus menjelaskan parameter symbol');
+  assert.ok(text.includes('interval'), 'help harus menjelaskan parameter interval');
+  assert.ok(text.includes('window'), 'help harus menjelaskan parameter window');
+  assert.ok(text.includes('timezone'), 'help harus menjelaskan parameter timezone');
 });
