@@ -1,13 +1,10 @@
-## v2-20260830 (2026-08-30)
+## v3-20260904 (2026-09-04)
 
 - No message
 
 # Changelog
 
-## v1-20260830 (2026-08-30)
+## v0-20260831 (2026-08-31)
 
 - No message
 
-## v0-20260830 (2026-08-30)
-
-- feat: add webhook server + analysis modules + database layer

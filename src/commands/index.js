@@ -4,20 +4,33 @@ export const commands = {
     engine.emit('tv:chart:request');
     return `Minta update chart ${engine.config.tvChartSymbol} dikirim.`;
   },
-  sr: async (engine, ticker) => {
-    const { srCommand } = await import('./analysis.js');
-    return srCommand(engine, ticker);
+  testalert: async (engine) => {
+    const payload = {
+      symbol: engine.config.tvChartSymbol,
+      interval: engine.config.tvChartInterval,
+      message: 'Ini adalah test alert otomatis dari Muna ke Discord.',
+      at: new Date().toISOString(),
+    };
+    engine.emit('discord:notify', payload);
+    return 'Test alert Discord sudah dikirim.';
   },
-  pricelevel: async (engine) => {
-    const { pricelevelCommand } = await import('./analysis.js');
-    return pricelevelCommand(engine);
+  srscan: async (engine) => {
+    engine.emit('tv:chart:request');
+    return `Meminta scan S/R untuk ${engine.config.tvChartSymbol}.`;
   },
-  history: async (engine, timestamp) => {
-    const { historyCommand } = await import('./analysis.js');
-    return historyCommand(engine, timestamp);
+  srwatchlist: async (engine) => {
+    const watchlist = engine.config.srWatchlist;
+    if (!watchlist || watchlist.length === 0) {
+      return 'Watchlist S/R kosong.';
+    }
+    return `Watchlist S/R aktif: ${watchlist.join(', ')}`;
   },
-  risk: async (engine, ticker, direction, entry) => {
-    const { riskCommand } = await import('./analysis.js');
-    return riskCommand(engine, ticker, direction, entry);
+  sron: async (engine) => {
+    engine.emit('scanner:start');
+    return 'Scanner S/R diaktifkan.';
+  },
+  sroff: async (engine) => {
+    engine.emit('scanner:stop');
+    return 'Scanner S/R dinonaktifkan.';
   },
 };

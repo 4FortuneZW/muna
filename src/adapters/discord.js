@@ -1,6 +1,5 @@
 import { Client, GatewayIntentBits, Events, SlashCommandBuilder, REST, Routes } from 'discord.js';
 import { logger } from '../core/logger.js';
-import { retry } from '../core/retry.js';
 
 const log = logger.scope('discord');
 
@@ -68,22 +67,20 @@ export class DiscordAdapter {
         .setName('ping')
         .setDescription('Cek apakah Muna aktif'),
       new SlashCommandBuilder()
-        .setName('sr')
-        .setDescription('Tampilkan Support/Resistance levels')
-        .addStringOption((option) => option.setName('ticker').setDescription('Symbol, misal BTCUSDT').setRequired(true)),
+        .setName('testalert')
+        .setDescription('Kirim test alert ke Discord untuk verifikasi'),
       new SlashCommandBuilder()
-        .setName('pricelevel')
-        .setDescription('Tampilkan detailed price level analysis'),
+        .setName('srscan')
+        .setDescription('Scan S/R untuk symbol watchlist'),
       new SlashCommandBuilder()
-        .setName('history')
-        .setDescription('Lihat historical signal')
-        .addStringOption((option) => option.setName('timestamp').setDescription('Timestamp, misal 2024-01-15 14:30').setRequired(true)),
+        .setName('srwatchlist')
+        .setDescription('Lihat watchlist aktif dan status S/R terbaru'),
       new SlashCommandBuilder()
-        .setName('risk')
-        .setDescription('Analisis risk untuk potential trade')
-        .addStringOption((option) => option.setName('ticker').setDescription('Symbol, misal BTCUSDT').setRequired(true))
-        .addStringOption((option) => option.setName('direction').setDescription('long atau short').setRequired(true))
-        .addNumberOption((option) => option.setName('entry').setDescription('Entry price').setRequired(true)),
+        .setName('sron')
+        .setDescription('Aktifkan scanner S/R'),
+      new SlashCommandBuilder()
+        .setName('sroff')
+        .setDescription('Nonaktifkan scanner S/R'),
     ];
 
     const guildId = this.#engine.config.discordGuildId;
@@ -109,8 +106,7 @@ export class DiscordAdapter {
     }
 
     try {
-      const args = interaction.options.data.map((opt) => opt.value);
-      const reply = await handler(this.#engine, ...args);
+      const reply = await handler(this.#engine);
       log.info('slash command', {
         name: commandName,
         channelId: interaction.channelId,
@@ -180,10 +176,23 @@ export class DiscordAdapter {
       log.warn('alert dilewati: channelId tidak tersedia', { symbol: payload.symbol });
       return;
     }
-    const content =
-      payload.content ?? `[TV] ${payload.symbol} (${payload.interval}): ${payload.message}`;
+
     try {
-      await this.sendChannelMessage(channelId, content);
+      if (payload.embed) {
+        const channel = await this.#client.channels.fetch(channelId).catch((err) => {
+          log.error('fetch channel gagal', { channelId, error: err?.message });
+          return null;
+        });
+        if (!channel) {
+          throw new Error(`Channel tidak ditemukan: ${channelId}`);
+        }
+        await channel.send({ embeds: [payload.embed] });
+      } else {
+        const content =
+          payload.content ?? `[TV] ${payload.symbol} (${payload.interval}): ${payload.message}`;
+        await this.sendChannelMessage(channelId, content);
+      }
+
       log.info('alert terkirim', {
         channelId,
         latencyMs: Date.now() - start,
@@ -208,9 +217,16 @@ export class DiscordAdapter {
   }
 
   async sendChannelMessage(channelId, content) {
-    return retry(async () => {
-      const channel = await this.#client.channels.fetch(channelId);
-      return channel.send(content);
-    }, { attempts: 3, baseDelayMs: 1000 });
+    if (!channelId) {
+      throw new Error('channelId kosong');
+    }
+    const channel = await this.#client.channels.fetch(channelId).catch((err) => {
+      log.error('fetch channel gagal', { channelId, error: err?.message });
+      return null;
+    });
+    if (!channel) {
+      throw new Error(`Channel tidak ditemukan: ${channelId}`);
+    }
+    return channel.send(content);
   }
 }
