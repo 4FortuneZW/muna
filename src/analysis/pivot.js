@@ -1,3 +1,15 @@
+/**
+ * Hitung level pivot (standard) dari data klines.
+ *
+ * `kind` bisa `daily` atau `weekly`.
+ * - daily: agregasi OHLC per hari terakhir.
+ * - weekly: agregasi OHLC per minggu terakhir.
+ *
+ * Rumus pivot standard:
+ * PP = (High + Low + Close) / 3
+ * R1 = 2*PP - Low, R2 = PP + (High - Low), R3 = High + 2*(PP - Low)
+ * S1 = 2*PP - High, S2 = PP - (High - Low), S3 = Low - 2*(High - PP)
+ */
 export function calcPivotLevels(klines = [], kind = 'daily') {
   if (!Array.isArray(klines) || klines.length === 0) return [];
 

@@ -37,6 +37,12 @@ export class Scanner {
     this.#srMinStrength = Number(options.srMinStrength || process.env.SR_MIN_STRENGTH || 3);
   }
 
+  /**
+   * Set watchlist simbol yang akan dipantau.
+   * - Menghindari duplikasi.
+   * - Menambahkan XAUUSD otomatis jika mode testing XAU aktif.
+   * - Membatasi maksimal 20 simbol agar beban scanning tetap terkontrol.
+   */
   setWatchlist(symbols = []) {
     const base = Array.from(new Set(symbols.filter(Boolean)));
     const withoutXau = base.filter((s) => !String(s).toUpperCase().startsWith('XAU'));
@@ -45,6 +51,10 @@ export class Scanner {
     log.info('watchlist diperbarui', { count: this.#watchlist.length, symbols: this.#watchlist, xauEnabled: this.#xauEnabled, xauSymbol: this.#xauSymbol });
   }
 
+  /**
+   * Mulai scanning secara berkala sesuai `intervalMs`.
+   * Jika scanner sudah berjalan, panggilan ini diabaikan.
+   */
   start() {
     if (this.#running) return;
     this.#running = true;
@@ -52,11 +62,20 @@ export class Scanner {
     this.#tick();
   }
 
+  /**
+   * Hentikan scanner. Tick berikutnya tidak akan dijadwalkan.
+   */
   stop() {
     this.#running = false;
     log.info('scanner berhenti');
   }
 
+  /**
+   * Loop internal scanner:
+   * - Iterasi setiap simbol di watchlist.
+   * - Panggil `#scanSymbol` untuk setiap simbol.
+   * - Jadwalkan tick berikutnya setelah `intervalMs`.
+   */
   async #tick() {
     if (!this.#running) return;
     for (const symbol of this.#watchlist) {
@@ -69,6 +88,14 @@ export class Scanner {
     setTimeout(() => this.#tick(), this.#intervalMs);
   }
 
+  /**
+   * Scan satu simbol:
+   * 1. Ambil data klines dan harga terbaru.
+   * 2. Hitung swing, pivot, volume profile, dan gabungkan jadi zona S/R.
+   * 3. Cek apakah harga berada dalam radius trigger.
+   * 4. Jika iya dan cooldown terjaga, emit `sr:touch`.
+   * 5. Selalu cek juga alert pergerakan XAU bila aktif.
+   */
   async #scanSymbol(symbol) {
     const [klines, ticker] = await Promise.all([
       this.#fetchKlines(symbol),
@@ -128,6 +155,11 @@ export class Scanner {
     this.#checkMovementAlert(symbol, price, klines, summary);
   }
 
+  /**
+   * Ambil klines dari Binance.
+   * Untuk XAUUSD, mapper ke PAXGUSDT terlebih dahulu.
+   * Jika Binance gagal, fallback ke data dummy untuk testing.
+   */
   async #fetchKlines(symbol) {
     if (this.#xauEnabled && String(symbol).toUpperCase() === this.#xauSymbol) {
       const binanceSymbol = 'PAXGUSDT';
@@ -143,6 +175,11 @@ export class Scanner {
     return this.#binance.fetchKlines({ symbol, interval: '5m', limit: 100 });
   }
 
+  /**
+   * Ambil harga ticker terbaru dari Binance.
+   * Untuk XAUUSD, mapper ke PAXGUSDT terlebih dahulu.
+   * Jika Binance gagal, fallback ke `fetchXauPrice()` dari adapter XAU.
+   */
   async #fetchTicker(symbol) {
     if (this.#xauEnabled && String(symbol).toUpperCase() === this.#xauSymbol) {
       const binanceSymbol = 'PAXGUSDT';
@@ -158,6 +195,10 @@ export class Scanner {
     return this.#binance.fetchTickerPrice({ symbol });
   }
 
+  /**
+   * Buat data klines dummy untuk XAUUSD ketika Binance tidak bisa diakses.
+   * Digunakan khusus untuk testing/development, bukan data pasar nyata.
+   */
   #generateDummyXauKlines() {
     const now = Math.floor(Date.now() / 1000);
     const interval = 300;
@@ -179,6 +220,13 @@ export class Scanner {
     return klines;
   }
 
+  /**
+   * Alert pergerakan khusus XAU:
+   * - Aktif hanya jika `xauEnabled` true dan simbol saat ini adalah XAUUSD.
+   * - Trigger berbasis pip (>= 50 pip) atau jumlah candle berturut-turut (>= 5).
+   * - Setelah trigger, harga terakhir dan counter candle direset.
+   * - Hasil alert dikemit sebagai event `sr:movement`.
+   */
   #checkMovementAlert(symbol, price, klines, summary) {
     if (!this.#xauEnabled) {
       return;

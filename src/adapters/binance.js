@@ -2,6 +2,16 @@ import { logger } from '../core/logger.js';
 
 const log = logger.scope('binance');
 
+/**
+ * Adapter untuk mengambil data pasar dari Binance REST API.
+ *
+ * - `fetchKlines`: mengambil data candle OHLCV.
+ * - `fetchTickerPrice`: mengambil harga terbaru.
+ * - `fetch24hTicker`: mengambil statistik 24 jam.
+ *
+ * Semua request menggunakan timeout yang dapat dikonfigurasi.
+ */
+
 const DEFAULT_API_URL = 'https://api.binance.com/api/v3';
 const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_USER_AGENT = 'Mozilla/5.0';

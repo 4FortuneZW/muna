@@ -1,3 +1,13 @@
+/**
+ * Deteksi swing high/low dari data klines.
+ *
+ * Swing terdefinisi sebagai titik di mana:
+ * - Swing high: high di titik i >= semua high di rentang [i-left, i+right].
+ * - Swing low: low di titik i <= semua low di rentang [i-left, i+right].
+ *
+ * Swing juga difilter menggunakan ATR agar hanya menyimpan swing yang signifikan.
+ * Kekuatan swing dibatasi maksimal 5 dan minimal 1.
+ */
 export function detectSwings(klines = [], options = {}) {
   const left = Number(options.left ?? 2);
   const right = Number(options.right ?? 2);

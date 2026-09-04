@@ -1,0 +1,322 @@
+Core Idea
+
+Oke. Tapi aku mau lurusin dulu: ini formula screening, bukan formula entry final.
+Tujuannya cuma buat nyaring M5 yang layak diperhatikan, bukan buat bilang “semua yang lolos pasti trade”.
+Prinsipnya tetap sama: reaction over level. Level tanpa reaksi itu nggak ada artinya
+Dan aku sengaja bikin ini ketat, karena trade di middle of range / middle of value itu lokasi jelek
+
+---
+
+Why It Matters
+
+Reversal cuma valid kalau ada:
+lokasi structural extreme
+momentum exhaustion / gagal follow-through
+Breakout juga nggak boleh dibaca mentah. Acceptance butuh waktu/volume, bukan cuma satu close
+Break obvious level lalu cepat balik masuk lagi = itu lebih dekat ke fakeout / failed auction, bukan continuation sehat
+
+---
+
+What to Watch
+
+Aku bagi jadi 2 layer:
+Hard filter = wajib lolos
+Score filter = buat ranking kandidat
+
+---
+
+Formula Komponen
+
+RVOL
+RVOL = Volume(0) / SMA(Volume, 20)
+Interpretasi:
+< 1.2 = biasa
+1.2 - 1.5 = mulai ada partisipasi
+> 1.5 = layak diperhatikan
+> 2.0 = agresif
+
+Efficiency Ratio (ER)
+ER(5) = ABS(Close(0) - Close(5)) / SUM(ABS(Close(i) - Close(i+1)), i=0..4)
+Range:
+dekat 1 = gerak efisien, directional
+dekat 0 = chop / dua arah
+Patokan:
+> 0.45 = cukup directional
+> 0.60 = kuat
+
+Close Location Value (CLV)
+Bullish:
+CLV_bull = (Close - Low) / (High - Low)
+Bearish:
+CLV_bear = (High - Close) / (High - Low)
+Patokan:
+> 0.7 = close near extreme, ada pressure
+0.5 - 0.7 = lumayan
+< 0.5 = lemah
+
+Sweep size
+Sweep = ABS(level - wick_extreme) / ATR(14)
+Minimum:
+>= 0.10 ATR
+Biar bukan cuma nusuk 1 tick random
+
+Reclaim / Failure window
+Maksimal 1–3 bar setelah sweep/break
+ [Lev], 
+Melina - The MaidenRole icon, Tavern Keeper
+APP
+ — 7/23/2026 2:09 PM
+Kalau terlalu lama baru balik, itu bukan reclaim bersih. Itu bisa cuma noise.
+
+---
+
+Filter Lokasi Auction
+
+Scanner hanya aktif kalau harga sedang di vicinity:
+PDH / PDL
+VAH / VAL
+prior week high / low
+range high / low
+bracket extreme
+obvious equal highs / lows
+Ini penting karena POI itu cuma area perhatian, bukan auto-entry
+No scan / no trade kalau:
+harga dekat POC
+harga di tengah previous value
+harga di tengah intraday range
+struktur M5 terlalu campur aduk
+
+Rule praktis lokasi
+distance_to_key_level <= 0.25 * ATR(14)
+dan
+distance_to_POC >= 0.30 * ATR(14)
+
+Kalau dekat POC dan jauh dari edge, aku anggap sampah.
+
+---
+
+Template Scanner A — Reclaim Long di Lower Extreme
+
+Context
+Harga sedang di PDL / VAL / range low / sell-side liquidity
+Bukan di middle
+Idealnya ada sweep low dulu
+Ini sesuai logika rejection di lower edge value: tembus lalu reclaim kembali ke value bisa berarti harga lebih rendah ditolak
+
+Trigger
+Bar M5 menyapu di bawah level:
+Low(0) < Level
+Sweep >= 0.10 ATR
+Lalu dalam 1–3 bar:
+Close > Level
+
+Confirmation
+MAX(RVOL within reclaim bars) >= 1.5
+CLV_bull(reclaim bar) >= 0.7
+ER(5) >= 0.45
+Optional orderflow:
+delta flip positif
+aggressive selling gagal lanjut
+absorption di low
+
+Invalidation
+Setelah reclaim, harga close lagi di bawah level
+Atau reclaim terjadi tapi tidak ada follow-through
+Ingat: gagal follow-through itu informasi, bukan detail kecil
+
+Formula sederhana
+Long_Reclaim =
+Location_LowExtreme
+AND Low(0) < Level
+AND Sweep >= 0.10
+AND Close(0..2) reclaimed above Level
+AND MAX(RVOL, last 3 bars) >= 1.5
+AND MAX(CLV_bull, reclaim bars) >= 0.7
+AND ER(5) >= 0.45
+
+---
+ [Lev], 
+Melina - The MaidenRole icon, Tavern Keeper
+APP
+ — 7/23/2026 2:09 PM
+Template Scanner B — Reclaim Short di Upper Extreme
+
+Context
+Harga di PDH / VAH / range high / buy-side liquidity
+Bukan di middle
+Idealnya sapu high dulu
+
+Trigger
+High(0) > Level
+Sweep >= 0.10 ATR
+Dalam 1–3 bar:
+Close < Level
+
+Confirmation
+MAX(RVOL within failure bars) >= 1.5
+CLV_bear(failure bar) >= 0.7
+ER(5) >= 0.45
+Optional:
+delta positif besar tapi harga gagal lanjut
+ask aggression terserap
+low lokal M1/M5 patah
+
+Invalidation
+Harga accept lagi di atas level
+Atau breakdown balik ke bawah level gagal diteruskan
+
+Formula sederhana
+Short_Failure =
+Location_HighExtreme
+AND High(0) > Level
+AND Sweep >= 0.10
+AND Close(0..2) back below Level
+AND MAX(RVOL, last 3 bars) >= 1.5
+AND MAX(CLV_bear, failure bars) >= 0.7
+AND ER(5) >= 0.45
+
+---
+
+Template Scanner C — Acceptance Continuation
+
+Ini buat kamu kalau mau scan breakout yang valid, bukan reversal.
+
+Context
+Harga di edge balance / edge value
+Bukan break di middle
+Market sedang punya initiative activity
+Continuation valid kalau volume masih dukung arah pergerakan
+
+Trigger
+Break VAH / PDH / balance high
+Bukan cuma wick
+
+Confirmation
+RVOL breakout bar >= 1.8
+ER(5) >= 0.55
+AVG(CLV_bull, last 2 bars) >= 0.65
+Minimal 2 dari 3 bar berikut close tetap di atas level
+Ini sejalan sama konsep acceptance: harga harus bertahan dan build activity di area baru
+
+Invalidation
+Breakout bar besar tapi langsung balik masuk area lama dalam 1–3 bar
+Itu berarti acceptance lemah, cenderung fakeout
+
+Formula sederhana
+Long_Acceptance =
+Location_UpperEdge
+AND Close(0) > Level
+AND RVOL(0) >= 1.8
+AND ER(5) >= 0.55
+AND AVG(CLV_bull, last 2 bars) >= 0.65
+ [Lev], 
+Melina - The MaidenRole icon, Tavern Keeper
+APP
+ — 7/23/2026 2:09 PM
+AND Count(Close > Level, next 3 bars) >= 2
+
+---
+
+Versi Score-Based Biar Lebih Operasional
+
+Kalau mau ranking banyak chart M5, pakai score.
+
+Location score
++3 di PDH/PDL, VAH/VAL, range extreme
++2 di weekly liquidity
+-3 kalau dekat POC / middle value
+
+Sweep / reclaim score
++2 kalau ada sweep >= 0.10 ATR
++2 kalau reclaim/failure selesai dalam <= 2 bar
++1 kalau butuh 3 bar
+0 kalau lebih lambat
+
+Participation score
++1 kalau RVOL >= 1.3
++2 kalau RVOL >= 1.5
++3 kalau RVOL >= 2.0
+
+Bar quality score
++1 kalau CLV >= 0.6
++2 kalau CLV >= 0.75
+
+Directional efficiency
++1 kalau ER >= 0.45
++2 kalau ER >= 0.60
+
+Signal only if
+Location score wajib positif
+dan Total score >= 7
+
+Kalau total tinggi tapi location jelek, aku tetap buang. Karena itu biasanya cuma candle yang terlihat “pintar” di chart.
+
+---
+
+Common Mistake
+
+Scan candle besar tanpa lihat lokasi
+Anggap semua sweep = reversal
+Anggap satu close = acceptance
+Pakai reclaim di middle of value
+Pakai RVOL tinggi sebagai alasan entry, padahal volume tinggi bisa juga exhaustion, bukan continuation
+
+Ini penting: value-area trade tanpa konteks itu kualitasnya nyaris coin flip 
+
+---
+
+Practical Example
+
+Long failed breakdown
+Lokasi: dekat VAL / PDL
+M5 wick tembus bawah level
+Sweep 0.15 ATR
+Dalam 2 bar, close balik di atas level
+RVOL = 1.8
+CLV_bull = 0.82
+ER(5) = 0.58
+
+=> ini layak masuk watchlist, bukan auto buy.
+
+Yang masih harus kamu tanya setelah itu:
+seller yang sweep tadi benar-benar gagal atau cuma pause?
+setelah reclaim, apa yang harus langsung muncul?
+hold above level
+delta tidak collapse
+pullback dangkal
+where are you wrong?
+accept lagi di bawah level
+
+---
+
+Formulanya Versi Singkat
+ [Lev], 
+Melina - The MaidenRole icon, Tavern Keeper
+APP
+ — 7/23/2026 2:09 PM
+Kalau kamu mau yang paling ringkas:
+
+Bullish M5 reclaim scan
+near lower auction extreme
+sweep below level
+reclaim in 1–3 bars
+RVOL >= 1.5
+CLV_bull >= 0.7
+ER(5) >= 0.45
+not near POC / middle value
+
+Bearish M5 failure scan
+near upper auction extreme
+sweep above level
+fail back below in 1–3 bars
+RVOL >= 1.5
+CLV_bear >= 0.7
+ER(5) >= 0.45
+not near POC / middle value
+
+Continuation acceptance scan
+breakout from edge, not middle
+RVOL >= 1.8
+ER(5) >= 0.55
+CLV >= 0.65
+holds above/below level for 2 of next 3 bars

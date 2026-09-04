@@ -2,6 +2,15 @@ import { logger } from '../core/logger.js';
 
 const log = logger.scope('console');
 
+/**
+ * Adapter console untuk debugging.
+ *
+ * - Menerima event `tv:alert` dan menampilkan ringkasannya di console.
+ * - Menerima event `tv:chart:update` dan mencatatnya di log.
+ *
+ * Cocok untuk development/testing agar alert terlihat tanpa Discord.
+ */
+
 export class ConsoleAdapter {
   name = 'console';
 

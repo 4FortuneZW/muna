@@ -1,3 +1,11 @@
+/**
+ * Gabungkan swing, pivot, dan volume profile menjadi zona Support/Resistance.
+ *
+ * - Setiap input diubah menjadi item zona dengan harga, tipe, metode, dan kekuatan.
+ * - Item diurutkan berdasarkan harga, lalu dikluster jika jaraknya <= `tolerancePercent`.
+ * - Kluster menggabungkan harga, tipe, metode, dan kekuatan.
+ * - Hasil akhir diurutkan berdasarkan kekuatan tertinggi.
+ */
 export function buildZones({ swings = [], pivots = [], volumeLevels = [], tolerancePercent = 0.35 } = {}) {
   const items = [];
 
@@ -54,6 +62,11 @@ export function buildZones({ swings = [], pivots = [], volumeLevels = [], tolera
   return zones.sort((a, b) => b.strength - a.strength);
 }
 
+/**
+ * Tentukan tipe zona untuk kluster yang memiliki metodologi berbeda.
+ * - Jika sama, gunakan tipe tersebut.
+ * - Jika berbeda, support lebih diutamakan daripada resistance, pivot paling rendah prioritas.
+ */
 function chooseClusterType(current, next) {
   if (current === next) return current;
   const rank = { support: 0, resistance: 1, pivot: 2 };
