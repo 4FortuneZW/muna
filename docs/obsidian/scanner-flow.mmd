@@ -1,0 +1,55 @@
+---
+config:
+  theme: default
+  flowchart:
+    htmlLabels: true
+    curve: basis
+    padding: 20
+    nodeSpacing: 50
+    rankSpacing: 60
+---
+flowchart TD
+    START[Scanner.start] --> TICK[#tick loop]
+    TICK -->|forEach symbol| SCAN[#scanSymbol]
+    SCAN --> FETCH_K[fetchKlines Binance]
+    SCAN --> FETCH_P[fetchTicker Binance]
+    FETCH_K -->|XAUUSD fallback| DUMMY[generateDummyXauKlines]
+    FETCH_P -->|XAUUSD fallback| YAU[fetchXauPrice Yahoo]
+
+    FETCH_K -->|klines| SWINGS[detectSwings ATR filter]
+    FETCH_P -->|price| SUMMARY[scan summary]
+    SWINGS --> PIVOTS[calcPivotLevels daily]
+    SWINGS --> VOLUME[calcVolumeProfile 12 buckets]
+    PIVOTS --> ZONES[buildZones cluster tolerance 0.35%]
+    VOLUME --> ZONES
+
+    ZONES --> NEAREST[findNearestLevels]
+    ZONES --> PROX[checkProximity threshold 0.5%]
+    NEAREST --> SUMMARY
+    PROX --> SUMMARY
+
+    SUMMARY -->|triggered| STRENGTH{strength >= srMinStrength}
+    STRENGTH -->|no| MOVEMENT[#checkMovementAlert]
+    STRENGTH -->|yes| COOLDOWN{cooldown OK}
+    COOLDOWN -->|no| MOVEMENT
+    COOLDOWN -->|yes| EMIT_TOUCH[emit sr:touch]
+    EMIT_TOUCH --> MOVEMENT
+
+    MOVEMENT -->|XAU enabled| CHECK_MOV{pip >= 50 or candle >= 5}
+    CHECK_MOV -->|no| END_TICK[end tick]
+    CHECK_MOV -->|yes| MOV_COOLDOWN{cooldown OK}
+    MOV_COOLDOWN -->|no| END_TICK
+    MOV_COOLDOWN -->|yes| EMIT_MOV[emit sr:movement]
+    EMIT_MOV --> END_TICK
+
+    END_TICK -->|setTimeout intervalMs| TICK
+
+    classDef control fill:#e3f2fd,stroke:#1976d2,stroke-width:2px,color:#0d47a1
+    classDef analysis fill:#fff3e0,stroke:#f57c00,stroke-width:2px,color:#e65100
+    classDef decision fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px,color:#4a148c
+    classDef output fill:#e8f5e9,stroke:#388e3c,stroke-width:2px,color:#1b5e20
+
+    class START,TICK,SCAN,END_TICK control
+    class FETCH_K,FETCH_P,DUMMY,YAU,SWINGS,PIVOTS,VOLUME,ZONES,NEAREST,PROX analysis
+    class STRENGTH,COOLDOWN,CHECK_MOV,MOV_COOLDOWN decision
+    class EMIT_TOUCH,MOVEMENT,EMIT_MOV,SUMMARY output

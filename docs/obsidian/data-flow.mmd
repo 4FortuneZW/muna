@@ -1,0 +1,47 @@
+---
+config:
+  theme: default
+  flowchart:
+    htmlLabels: true
+    curve: basis
+    padding: 20
+    nodeSpacing: 50
+    rankSpacing: 60
+---
+flowchart TD
+    BINANCE[Binance REST API] -->|klines/ticker| ADAPTER[BinanceAdapter]
+    ADAPTER -->|normalized OHLCV| SCANNER[Scanner]
+    ADAPTER -->|price text| COMMANDS[commands.price/chart]
+    ADAPTER -->|klines| ANALYSIS[SR/Fibo/DailyLevels]
+
+    YAHOO[Yahoo Finance] -->|XAUUSD fallback| XAU_ADAPTER[fetchXauPrice]
+    XAU_ADAPTER -->|price| SCANNER
+
+    TV_WEBHOOK[TradingView Webhook] -->|POST /webhook/tv| TV_ADAPTER[TradingViewAdapter]
+    TV_ADAPTER -->|tv:alert| ENGINE[Engine]
+    TV_ADAPTER -->|tv:chart:update| ENGINE
+
+    ENGINE -->|events| DB[(SQLite better-sqlite3)]
+    DB -->|alerts/signals/fibo/sr_zones/daily_levels| ENGINE
+
+    ENGINE -->|notify| DISCORD[DiscordAdapter]
+    DISCORD -->|embed + files| END_USER[Discord User]
+
+    ENGINE -->|reply| DISCORD
+    ENGINE -->|chart request| TV_ADAPTER
+    TV_ADAPTER -->|chart image| ENGINE
+
+    SCANNER -->|sr:touch| ENGINE
+    SCANNER -->|sr:movement| ENGINE
+
+    classDef external fill:#e3f2fd,stroke:#1976d2,stroke-width:2px,color:#0d47a1
+    classDef adapter fill:#fff3e0,stroke:#f57c00,stroke-width:2px,color:#e65100
+    classDef core fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px,color:#4a148c
+    classDef output fill:#e8f5e9,stroke:#388e3c,stroke-width:2px,color:#1b5e20
+    classDef storage fill:#fce4ec,stroke:#c2185b,stroke-width:2px,color:#880e4f
+
+    class BINANCE,YAHOO,TV_WEBHOOK external
+    class ADAPTER,XAU_ADAPTER,TV_ADAPTER adapter
+    class ENGINE,SCANNER,COMMANDS,ANALYSIS core
+    class DISCORD,END_USER output
+    class DB storage

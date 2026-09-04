@@ -1,0 +1,50 @@
+---
+config:
+  theme: default
+  flowchart:
+    htmlLabels: true
+    curve: basis
+    padding: 20
+    nodeSpacing: 50
+    rankSpacing: 60
+---
+flowchart TD
+    BOOT[index.js] --> CONFIG[validateConfig]
+    BOOT --> DB[initDatabase]
+    BOOT --> ENGINE[Engine]
+    ENGINE --> REG_CMD[registerCommand]
+    ENGINE --> REG_ADAPTER[registerAdapter]
+    REG_ADAPTER --> DISCORD[DiscordAdapter]
+    REG_ADAPTER --> TV[TradingViewAdapter]
+    REG_ADAPTER --> CONSOLE[ConsoleAdapter]
+    BOOT --> SCANNER[Scanner]
+    SCANNER --> SCAN_START[start]
+    SCANNER --> ENGINE
+    ENGINE --> BOOT_READY[engine:ready]
+    ENGINE --> SHUTDOWN[shutdown SIGINT/SIGTERM]
+
+    DISCORD -->|discord:ready| ENGINE
+    DISCORD -->|discord:message| ENGINE
+    ENGINE -->|discord:reply| DISCORD
+    ENGINE -->|discord:notify| DISCORD
+
+    TV -->|tv:chart:request| ENGINE
+    TV -->|tv:alert| ENGINE
+    ENGINE -->|tv:chart:update| TV
+    TV -->|discord:notify| ENGINE
+
+    SCANNER -->|sr:touch| ENGINE
+    SCANNER -->|sr:movement| ENGINE
+
+    DB -->|alerts/signals/fibo/sr_zones/daily_levels| ENGINE
+
+    classDef bootstrap fill:#e3f2fd,stroke:#1976d2,stroke-width:2px,color:#0d47a1
+    classDef adapter fill:#fff3e0,stroke:#f57c00,stroke-width:2px,color:#e65100
+    classDef core fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px,color:#4a148c
+    classDef data fill:#e8f5e9,stroke:#388e3c,stroke-width:2px,color:#1b5e20
+
+    class BOOT,CONFIG,DB bootstrap
+    class DISCORD,TV,CONSOLE adapter
+    class ENGINE,REG_CMD,REG_ADAPTER core
+    class SCANNER,SCAN_START,BOOT_READY,SHUTDOWN core
+    class DB data

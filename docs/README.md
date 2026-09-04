@@ -29,6 +29,10 @@ flowchart TD
 | Struktur Proyek | [[obsidian/project-structure]] | Tree view src/, test/, docs/ |
 | Roadmap | [[obsidian/project-roadmap]] | 6 fase MVP development |
 | Plan Versioning | [[obsidian/plan-versioning]] | Git hook + CHANGELOG.md flow |
+| System Flow | [[obsidian/system-flow]] | Alur boot engine, adapter, scanner, DB |
+| User Flow | [[obsidian/user-flow]] | Alur command Discord & alert TradingView |
+| Data Flow | [[obsidian/data-flow]] | Sumber data: Binance, Yahoo Finance, TV webhook |
+| Scanner Flow | [[obsidian/scanner-flow]] | Alur S/R scanner, proximity, XAU movement |
 
 ## 🔗 Referensi Cepat
 
@@ -67,10 +71,10 @@ flowchart TB
     ROOT --> KILO[".kilo/"]
 
     SRC --> CORE["core/<br/>engine.js, config.js"]
-    SRC --> ADAPTERS["adapters/<br/>discord.js, tradingview.js"]
-    SRC --> COMMANDS["commands/<br/>index.js, router.js"]
-    SRC --> ANALYSIS["analysis/<br/>scanner, fibo, sr"]
-    SRC --> SERVICES["services/<br/>sr-service.js"]
+    SRC --> ADAPTERS["adapters/<br/>discord.js, tradingview.js, binance.js, xau.js, console.js"]
+    SRC --> COMMANDS["commands/<br/>index.js, router.js, analysis.js"]
+    SRC --> ANALYSIS["analysis/<br/>scanner, fibo, sr, pivot, swing, volume, trigger, pip, zones"]
+    SRC --> UTILS["utils/<br/>chart-generator.js"]
 
     DOCS --> OBSIDIAN["obsidian/<br/>.mmd diagrams"]
     DOCS --> PRD_DOC["PRD.md"]
